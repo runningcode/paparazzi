@@ -15,16 +15,19 @@
  */
 package app.cash.paparazzi.gradle
 
+import app.cash.paparazzi.gradle.utils.relativize
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -38,8 +41,9 @@ public abstract class PrepareResourcesTask : DefaultTask() {
   @get:Input
   public abstract val targetSdkVersion: Property<String>
 
-  @get:Input
-  public abstract val projectResourceDirs: ListProperty<String>
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  public abstract val projectResourceDirs: ConfigurableFileCollection
 
   @get:Input
   public abstract val moduleResourceDirs: ListProperty<String>
@@ -47,11 +51,15 @@ public abstract class PrepareResourcesTask : DefaultTask() {
   @get:Input
   public abstract val aarExplodedDirs: ListProperty<String>
 
-  @get:Input
-  public abstract val projectAssetDirs: ListProperty<String>
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  public abstract val projectAssetDirs: ConfigurableFileCollection
 
   @get:Input
   public abstract val aarAssetDirs: ListProperty<String>
+
+  @get:Internal
+  public abstract val projectDirectory: DirectoryProperty
 
   @get:Input
   public abstract val nonTransitiveRClassEnabled: Property<Boolean>
@@ -80,14 +88,15 @@ public abstract class PrepareResourcesTask : DefaultTask() {
       listOf(mainPackage)
     }
 
+    val projectDir = projectDirectory.get()
     val config = Config(
       mainPackage = mainPackage,
       targetSdkVersion = targetSdkVersion.get(),
       resourcePackageNames = resourcePackageNames,
-      projectResourceDirs = projectResourceDirs.get(),
+      projectResourceDirs = projectResourceDirs.files.map { projectDir.relativize(it) },
       moduleResourceDirs = moduleResourceDirs.get(),
       aarExplodedDirs = aarExplodedDirs.get(),
-      projectAssetDirs = projectAssetDirs.get(),
+      projectAssetDirs = projectAssetDirs.files.map { projectDir.relativize(it) },
       aarAssetDirs = aarAssetDirs.get()
     )
     val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()!!
